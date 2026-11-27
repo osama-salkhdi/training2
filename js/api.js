@@ -61,17 +61,21 @@ export function examLimitSec(e) {
 export function examPublic(e) {
   return { id: e.id, title: e.title || '', desc: e.desc || '', status: e.status || 'draft', trackId: e.trackId || '', stage: e.stage || '', timerMode: e.timerMode || 'none',
     totalMinutes: num(e.totalMinutes), perQuestionSec: num(e.perQuestionSec), limitSec: examLimitSec(e), shuffle: !!e.shuffle,
-    showAnswers: e.showAnswers !== false, passMark: num(e.passMark), openFrom: e.openFrom || null, openTo: e.openTo || null, count: (e.questions || []).length };
+    showAnswers: e.showAnswers !== false, passMark: num(e.passMark), openFrom: e.openFrom || null, openTo: e.openTo || null,
+    count: e.kind === 'html' ? num(e.htmlCount) : (e.questions || []).length, kind: e.kind || 'questions' };
 }
 export function gradeAttempt(e, answers) {
   let score = 0, max = 0;
+  if (e.kind === 'html') max = num(e.maxScore) ?? 100;
   for (const q of e.questions || []) { const p = num(q.points) ?? 1; max += p; if (answers[q.id] != null && String(answers[q.id]) === String(q.correct)) score += p; }
   return { score, max };
 }
 export function resultFor(e, a, show) {
   return { ...examPublic(e), attempt_id: a.id, score: a.score, max: a.max, duration: a.duration, started_at: a.startedAt, finished_at: a.finishedAt, late: a.late, showAnswers: show,
     questions: (e.questions || []).map(q => ({ id: q.id, text: q.text, options: q.options || [], points: num(q.points) ?? 1, chosen: a.answers[q.id] == null ? null : +a.answers[q.id],
-      correct: show ? q.correct : null, explanation: show ? q.explanation : null, ok: a.answers[q.id] != null && String(a.answers[q.id]) === String(q.correct), time: (a.qTimes || {})[q.id] ?? null })) };
+      chosenText: a.answers[q.id] == null ? null : String(a.answers[q.id]), correctText: show && q.correct != null ? String(q.correct) : null,
+      correct: show ? q.correct : null, explanation: show ? q.explanation : null, ok: a.answers[q.id] != null && String(a.answers[q.id]) === String(q.correct), time: (a.qTimes || {})[q.id] ?? null })),
+    details: e.kind === 'html' ? (a.answers || {}) : null };
 }
 function demoFinalize(e, a) {
   if (a.status === 'submitted') return; const lim = examLimitSec(e), el = (Date.now() - new Date(a.startedAt)) / 1000;
@@ -181,7 +185,15 @@ const demoApi = {
     } else { const lim = examLimitSec(e); if (lim != null && (Date.now() - new Date(a.startedAt)) / 1000 > lim + 60) { demoFinalize(e, a); await this.commit(null, S); return { finished: true, attempt_id: a.id }; } }
     await this.commit(null, S);
     return { ...examPublic(e), attempt_id: a.id, started_at: a.startedAt, server_now: new Date().toISOString(), answers: a.answers, student_name: st.name, exam_no: st.examNo,
-      questions: (e.questions || []).map(q => ({ id: q.id, text: q.text, options: q.options || [], points: num(q.points) ?? 1, sec: num(q.sec) })) };
+      questions: (e.questions || []).map(q => ({ id: q.id, text: q.text, options: q.options || [], points: num(q.points) ?? 1, sec: num(q.sec) })), html: e.kind === 'html' ? e.html : null };
+  },
+  async submitExamHtml(aid, score, max, details) {
+    const S = this.get(), a = S.attempts.find(x => x.id === aid && x.userId === this.me.id); if (!a) throw new Error('محاولة غير موجودة');
+    const e = S.exams.find(x => x.id === a.examId);
+    if (a.status !== 'submitted') { const lim = examLimitSec(e), el = (Date.now() - new Date(a.startedAt)) / 1000, mx = Math.max(0, num(max) ?? num(e.maxScore) ?? 100);
+      Object.assign(a, { status: 'submitted', finishedAt: new Date().toISOString(), duration: Math.round(lim != null ? Math.min(el, lim) : el), score: Math.min(Math.max(num(score) ?? 0, 0), mx), max: mx, answers: details || {}, late: lim != null && el > lim + 120 });
+      await this.commit(null, S); }
+    return this.examResult(aid);
   },
   async saveExamProgress(aid, answers) {
     const S = this.get(), a = S.attempts.find(x => x.id === aid && x.userId === this.me.id); if (!a) throw new Error('محاولة غير موجودة');
@@ -307,6 +319,7 @@ const sbApi = {
   saveExamProgress(aid, answers) { return this.rpc('save_exam_progress', { p_attempt: aid, p_answers: answers }); },
   submitExam(aid, answers, qtimes) { return this.rpc('submit_exam', { p_attempt: aid, p_answers: answers, p_qtimes: qtimes }); },
   examResult(aid) { return this.rpc('exam_result', { p_attempt: aid }); },
+  submitExamHtml(aid, score, max, details) { return this.rpc('submit_exam_html', { p_attempt: aid, p_score: score, p_max: max, p_details: details || {} }); },
   async resetAttempt(aid) { await chk(sb.from('exam_attempts').delete().eq('id', aid)); },
   async markRead(ids) { if (ids.length) await chk(sb.from('notification_reads').upsert(ids.map(id => ({ notification_id: id, user_id: this.user.id })), { onConflict: 'notification_id,user_id', ignoreDuplicates: true })); },
   // النسخة الاحتياطية الكاملة: كل الجداول كما هي + الحسابات بكلمات مرورها المشفّرة

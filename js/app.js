@@ -1,9 +1,9 @@
 // =====================================================================
 //  منصة تدريب أولمبياد الرياضيات — الواجهة
 // =====================================================================
-import { API, DEMO, hashPw, examPublic, resultFor, gradeAttempt } from './api.js';
-import { importFile, parseText, sanitize } from './importer.js';
-import { bars3D, pie3D, legend, cssv } from './charts.js';
+import { API, DEMO, hashPw, examPublic, resultFor, gradeAttempt } from './api.js?v=4';
+import { importFile, parseText, sanitize, canonNum, isNumQ, numHTML } from './importer.js?v=4';
+import { bars3D, pie3D, legend, cssv } from './charts.js?v=4';
 
 /* ================= utilities ================= */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -640,14 +640,14 @@ function examsView(stage){
     return `<div class="ph"><h3>الاختبارات التجريبية</h3><span class="muted">${s&&s.examNo?'تحتاج رقمك الامتحاني عند بدء كل اختبار':'لم يُحدَّد لك رقم امتحاني بعد، راجع المشرف'}</span></div>
     <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">${myEx.map(e=>{const a=e.attempt,done=a&&a.status==='submitted',p=done?pctOf(a):0,pass=e.passMark==null||p>=e.passMark;
       return `<div class="svcard"><div class="ph" style="margin:0"><h3>${esc(e.title)}</h3>${done?`<span class="badge ${pass?'b-ok':'b-bad'}">${p}%</span>`:a?'<span class="badge b-warn">لم يكتمل</span>':e.status==='open'?'<span class="badge b-info">متاح</span>':'<span class="badge b-mut">مغلق</span>'}</div>${e.desc?`<div class="muted">${esc(e.desc)}</div>`:''}
-      <div class="muted">${e.count} سؤالاً · ${ic('clock','ii')} ${timerLabel(e)}${e.openTo?' · حتى '+fmtD(e.openTo):''}</div>
+      <div class="muted">${e.kind==='html'?(e.count?e.count+' سؤالاً (ملف HTML)':'اختبار بملف HTML'):e.count+' سؤالاً'} · ${ic('clock','ii')} ${timerLabel(e)}${e.openTo?' · حتى '+fmtD(e.openTo):''}</div>
       ${done?`<div class="muted">العلامة ${fN(a.score)} من ${fN(a.max)} · المدة ${fmtDur(a.duration)}</div><button class="btn" data-act="myResult" data-id="${a.id}" style="align-self:flex-start">عرض النتيجة</button>`:(e.status==='open'||a)?`<button class="btn gold" data-act="startExam" data-id="${e.id}" style="align-self:flex-start">${a?'متابعة الاختبار':'ابدأ الاختبار'}</button>`:''}</div>`}).join('')||'<div class="empty">لا اختبارات حالياً</div>'}</div>`}
   const list=S.exams.filter(e=>String(e.stage||'')===String(stage)).sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')));
   const stB=e=>e.status==='open'?'<span class="badge b-ok">مفتوح</span>':e.status==='closed'?'<span class="badge b-mut">مغلق</span>':'<span class="badge b-warn">مسودة</span>';
   return `<div class="ph"><div><h3>الاختبارات التجريبية</h3><span class="muted">أنشئ اختباراً أو استورد أسئلته من ملف HTML أو PDF، وتابع العلامات</span></div><div class="tools noprint"><button class="btn" data-act="allMarksCsv">${ic('download')} تصدير كل العلامات</button><button class="btn pri" data-act="newExam" data-stage="${stage}">${ic('plus')} اختبار جديد</button></div></div>
   <section class="panel"><div class="tw"><table><thead><tr><th>الاختبار</th><th>المؤقت</th><th>الحالة</th><th>قدّمه</th><th>المتوسط</th><th></th></tr></thead><tbody>
   ${list.map(e=>{const done=S.attempts.filter(a=>a.examId===e.id&&a.status==='submitted'),tg=examTargets(e).length,av=done.length?Math.round(done.reduce((x,a)=>x+pctOf(a),0)/done.length):null;
-   return `<tr class="click" data-go="exam:${e.id}"><td><b>${esc(e.title)}</b><br><small class="muted">${(e.questions||[]).length} سؤالاً</small></td><td>${timerLabel(e)}</td><td>${stB(e)}</td><td>${pbar(tg?Math.round(done.length*100/tg):0)} <small class="muted">${done.length}/${tg}</small></td><td>${av==null?'—':av+'%'}</td><td class="tools noprint">${e.status!=='open'?`<button class="btn sm gold" data-act="exStatus" data-id="${e.id}" data-v="open">نشر</button>`:`<button class="btn sm" data-act="exStatus" data-id="${e.id}" data-v="closed">إغلاق</button>`}<button class="btn sm" data-act="editExam" data-id="${e.id}">${ic('edit')}</button><button class="btn sm" data-act="dupExam" data-id="${e.id}" title="نسخ">${ic('copy')}</button><button class="btn sm danger" data-act="delExam" data-id="${e.id}">${ic('trash')}</button></td></tr>`}).join('')}
+   return `<tr class="click" data-go="exam:${e.id}"><td><b>${esc(e.title)}</b><br><small class="muted">${qLabel(e)}</small></td><td>${timerLabel(e)}</td><td>${stB(e)}</td><td>${pbar(tg?Math.round(done.length*100/tg):0)} <small class="muted">${done.length}/${tg}</small></td><td>${av==null?'—':av+'%'}</td><td class="tools noprint">${e.status!=='open'?`<button class="btn sm gold" data-act="exStatus" data-id="${e.id}" data-v="open">نشر</button>`:`<button class="btn sm" data-act="exStatus" data-id="${e.id}" data-v="closed">إغلاق</button>`}<button class="btn sm" data-act="editExam" data-id="${e.id}">${ic('edit')}</button><button class="btn sm" data-act="dupExam" data-id="${e.id}" title="نسخ">${ic('copy')}</button><button class="btn sm danger" data-act="delExam" data-id="${e.id}">${ic('trash')}</button></td></tr>`}).join('')}
   </tbody></table></div>${list.length?'':'<div class="empty">لا اختبارات بعد. أنشئ اختباراً واستورد أسئلته من ملف HTML (بصيغة const QUESTIONS) أو PDF.</div>'}</section>`};
 
 function examEditor(ex){const draft=JSON.parse(JSON.stringify(ex));const hasAtt=S.attempts.some(a=>a.examId===ex.id);
@@ -665,45 +665,64 @@ function examEditor(ex){const draft=JSON.parse(JSON.stringify(ex));const hasAtt=
   <label class="ck"><input type="checkbox" id="exShow" ${draft.showAnswers!==false?'checked':''}> إظهار الإجابات الصحيحة للطالب بعد التسليم</label>
   <label class="ck"><input type="checkbox" id="exShuf" ${draft.shuffle?'checked':''}> خلط ترتيب الأسئلة والخيارات</label>
   <label class="ck full"><input type="checkbox" id="exNotify" ${ex._new?'checked':''}> إرسال إشعار للطلاب عند النشر</label></div>
-  <div class="ph" style="margin-top:16px"><h3 style="margin:0">الأسئلة <span class="muted" id="qcount"></span></h3><div class="tools"><label class="btn gold">${ic('upload')} استيراد من ملف (HTML / PDF / TXT)<input type="file" id="exImp" accept=".html,.htm,.pdf,.txt,.json" hidden></label><button class="btn" data-xpaste>لصق نص</button><button class="btn" data-xadd>${ic('plus')} سؤال</button></div></div>
+  <div class="ph" style="margin-top:16px"><h3 style="margin:0">الأسئلة <span class="muted" id="qcount"></span></h3><div class="tools"><label class="btn gold">${ic('upload')} استيراد من ملف (HTML / PDF / TXT)<input type="file" id="exImp" accept=".html,.htm,.pdf,.txt,.json" hidden></label><button class="btn" data-xpaste>لصق نص</button><button class="btn" data-xadd>${ic('plus')} سؤال</button><button class="btn" data-xaddnum>${ic('plus')} سؤال عددي</button><label class="btn">${ic('upload')} اختبار HTML كامل (يُعرض كما هو)<input type="file" id="exHtml" accept=".html,.htm" hidden></label></div></div>
+  <div id="xhtml"></div>
   <div id="xpaste" style="display:none" class="panel"><div class="muted" style="margin-bottom:6px">الصق الأسئلة بهذا الشكل: سؤال يبدأ برقم، وخيارات تبدأ بحروف، والإجابة الصحيحة بعلامة * أو بسطر «الإجابة: ب».</div><textarea id="xpt" rows="8" placeholder="1. ما ناتج 2 + 3؟&#10;أ) 4&#10;ب) 5 *&#10;ج) 6&#10;&#10;2. ...&#10;الإجابة: ج"></textarea><div class="tools" style="margin-top:8px"><button class="btn pri" data-xparse>تحويل إلى أسئلة</button></div></div>
   <div id="xq"></div>
   <div class="factions" style="margin-top:16px"><button class="btn pri" data-xsave>حفظ الاختبار</button><button class="btn" data-close>إلغاء</button></div>`,true);
-  const renderQ=()=>{$('#qcount',box).textContent=`(${draft.questions.length})`;const miss=draft.questions.filter(q=>q.correct==null).length;
+  const renderH=()=>{const h=$('#xhtml',box);if(draft.kind!=='html'){h.innerHTML='';$('#xq',box).style.display='';return}$('#xq',box).style.display='none';
+    h.innerHTML=`<div class="panel" style="border:2px dashed #b8913f"><h3 style="margin-top:0">اختبار بملف HTML كامل</h3>
+    <p>الملف: <b dir="ltr">${esc(draft.htmlName||'ملف.html')}</b> · ${Math.round((draft.html||'').length/1024)} KB · يُعرض للطالب كما هو تماماً، ويُرسل علامته إلى المنصة عند «إنهاء وتسليم» داخله.</p>
+    <p class="${draft.htmlBridge?'muted':'banner'}">${draft.htmlBridge?'✓ الملف يرسل العلامة إلى المنصة تلقائياً.':'⚠️ لم أجد في الملف كود إرسال العلامة (olymp-exam-result). سيُعرض الملف، لكن علامته لن تُسجَّل تلقائياً.'}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><label>عدد الأسئلة (للعرض)<input type="number" id="exHCount" min="0" value="${esc(draft.htmlCount??'')}" style="width:110px"></label><label>العلامة العظمى<input type="number" id="exHMax" min="1" value="${esc(draft.maxScore??100)}" style="width:110px"></label></div>
+    <div class="tools" style="margin-top:8px"><button class="btn danger" data-xhdel>إزالة الملف والعودة إلى الأسئلة</button></div></div>`};
+  const setHtml=(txt,name)=>{draft.kind='html';draft.html=txt;draft.htmlName=name;draft.htmlBridge=/olymp-exam-result/.test(txt);
+    const n=(txt.match(/<input[^>]+id="a\d+"/g)||[]).length;if(n&&draft.htmlCount==null)draft.htmlCount=n;if(draft.maxScore==null)draft.maxScore=100;
+    const m=/<title>([^<]*)<\/title>/i.exec(txt);if(m&&!$('#exT',box).value.trim())$('#exT',box).value=m[1].trim();renderH();renderQ();toast('سيُعرض الملف كما هو كاختبار كامل ✓')};
+  const renderQ=()=>{$('#qcount',box).textContent=draft.kind==='html'?'(ملف HTML)':`(${draft.questions.length})`;const miss=draft.questions.filter(q=>q.correct==null).length;
     $('#xq',box).innerHTML=(miss?`<div class="banner">⚠️ ${miss} سؤالاً بلا إجابة صحيحة محددة. حدّدها قبل الحفظ (مُعلَّمة بالأصفر).</div>`:'')+draft.questions.map((q,i)=>`<div class="qb-item ${q.correct==null?'warnq':''}"><div class="qhead"><b>${i+1}</b><textarea data-qi="${i}" data-k="text" rows="2" style="flex:1;min-width:220px" placeholder="نص السؤال (يُسمح بتنسيق HTML)">${esc(q.text)}</textarea>
       <button class="icon-btn" data-xmv="${i}" data-d="-1" title="لأعلى">${ic('up')}</button><button class="icon-btn" data-xmv="${i}" data-d="1" title="لأسفل">${ic('down')}</button><button class="icon-btn" data-xdel="${i}" title="حذف">${ic('trash')}</button></div>
-      <div class="xgrid"><label>الخيارات (خيار في كل سطر)<textarea data-qi="${i}" data-k="options" rows="${Math.max(3,(q.options||[]).length)}">${esc((q.options||[]).join('\n'))}</textarea></label>
-      <div class="xside"><label>الإجابة الصحيحة<select data-qi="${i}" data-k="correct"><option value="">— اختر —</option>${(q.options||[]).map((o,k)=>`<option value="${k}" ${q.correct===k?'selected':''}>${LET[k]||k+1}) ${esc(String(o).replace(/<[^>]*>/g,'').slice(0,40))}</option>`).join('')}</select></label>
+      <div class="xgrid">${q.type==='num'?`<label>سؤال بإجابة عددية (يكتبها الطالب)<div class="muted" style="font-weight:400">يُقبل عدد صحيح أو عشري أو كسر مثل 75/2، ويُصحَّح بالقيمة: 37.5 و 75/2 جوابان متساويان.</div></label>`:`<label>الخيارات (خيار في كل سطر)<textarea data-qi="${i}" data-k="options" rows="${Math.max(3,(q.options||[]).length)}">${esc((q.options||[]).join('\n'))}</textarea></label>`}
+      <div class="xside">${q.type==='num'?`<label>الإجابة الصحيحة (عدد)<input data-qi="${i}" data-k="num" dir="ltr" value="${esc(q.correct??'')}" placeholder="مثلاً 75/2 أو -41"></label>`:`<label>الإجابة الصحيحة<select data-qi="${i}" data-k="correct"><option value="">— اختر —</option>${(q.options||[]).map((o,k)=>`<option value="${k}" ${q.correct===k?'selected':''}>${LET[k]||k+1}) ${esc(String(o).replace(/<[^>]*>/g,'').slice(0,40))}</option>`).join('')}</select></label>`}
       <div style="display:flex;gap:8px"><label>العلامة<input type="number" data-qi="${i}" data-k="points" min="0" step="0.5" value="${esc(q.points??1)}" style="width:80px"></label><label>ثوانٍ (اختياري)<input type="number" data-qi="${i}" data-k="sec" min="5" value="${esc(q.sec??'')}" style="width:90px" placeholder="افتراضي"></label></div>
       <label>الشرح بعد التسليم (اختياري)<input data-qi="${i}" data-k="explanation" value="${esc(q.explanation||'')}"></label></div></div></div>`).join('')};
-  renderQ();
+  renderQ();renderH();
+  $('#exHtml',box).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;setHtml(await f.text(),f.name)};
   const addQs=(qs,src)=>{draft.questions.push(...qs);renderQ();const miss=qs.filter(q=>q.correct==null).length;toast(`استُورد ${qs.length} سؤالاً من ${src}${miss?` · ${miss} بلا إجابة صحيحة`:''}`)};
-  $('#exImp',box).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{toast('جارٍ قراءة الملف…');const r=await importFile(f);addQs(r.questions,r.source);r.warnings.forEach(w=>setTimeout(()=>toast(w),3300))}catch(err){toast(errMsg(err),'err')}};
-  box.addEventListener('input',e=>{const el=e.target;if(el.dataset.qi==null)return;const q=draft.questions[+el.dataset.qi],k=el.dataset.k;
+  $('#exImp',box).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{toast('جارٍ قراءة الملف…');const r=await importFile(f);addQs(r.questions,r.source);r.warnings.forEach(w=>setTimeout(()=>toast(w),3300))}catch(err){if(/\.html?$/i.test(f.name)){setHtml(await f.text(),f.name)}else toast(errMsg(err),'err')}};
+  box.addEventListener('input',e=>{const el=e.target;if(el.id==='exHCount'){draft.htmlCount=el.value===''?null:+el.value;return}if(el.id==='exHMax'){draft.maxScore=+el.value||100;return}if(el.dataset.qi==null)return;const q=draft.questions[+el.dataset.qi],k=el.dataset.k;
+    if(k==='num'){q.correct=canonNum(el.value);el.closest('.qb-item').classList.toggle('warnq',q.correct==null);return}
     if(k==='text'||k==='explanation')q[k]=el.value;else if(k==='points')q.points=el.value===''?1:+el.value;else if(k==='sec')q.sec=el.value===''?null:+el.value;
     else if(k==='options'){q.options=el.value.split('\n').map(x=>x.trim()).filter(Boolean);if(q.correct!=null&&q.correct>=q.options.length)q.correct=null;const sel=el.closest('.qb-item').querySelector('select[data-k=correct]');sel.innerHTML='<option value="">— اختر —</option>'+q.options.map((o,k2)=>`<option value="${k2}" ${q.correct===k2?'selected':''}>${LET[k2]||k2+1}) ${esc(o.replace(/<[^>]*>/g,'').slice(0,40))}</option>`).join('')}});
   box.addEventListener('change',e=>{const el=e.target;if(el.dataset.k==='correct'){const q=draft.questions[+el.dataset.qi];q.correct=el.value===''?null:+el.value;el.closest('.qb-item').classList.toggle('warnq',q.correct==null)}});
   box.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-xadd')){draft.questions.push({id:uid(),text:'',options:['',''].filter(Boolean),correct:null,points:1,sec:null,explanation:''});renderQ();const t=$$('#xq textarea[data-k=text]',box);t[t.length-1].focus();return}
+    if(b.hasAttribute('data-xhdel')){draft.kind='questions';delete draft.html;delete draft.htmlName;delete draft.htmlBridge;renderH();renderQ();return}
+    if(b.hasAttribute('data-xaddnum')){draft.questions.push({id:uid(),type:'num',text:'',options:[],correct:null,points:1,sec:null,explanation:''});renderQ();const t=$$('#xq textarea[data-k=text]',box);t[t.length-1].focus();return}
     if(b.hasAttribute('data-xpaste')){const p=$('#xpaste',box);p.style.display=p.style.display==='none'?'block':'none';return}
     if(b.hasAttribute('data-xparse')){const qs=parseText($('#xpt',box).value);if(!qs.length){toast('لم أتعرف على أسئلة. تأكد من الترقيم والحروف.','err');return}addQs(qs,'النص الملصق');$('#xpt',box).value='';$('#xpaste',box).style.display='none';return}
     if(b.dataset.xdel!=null){draft.questions.splice(+b.dataset.xdel,1);renderQ();return}
     if(b.dataset.xmv!=null){const i=+b.dataset.xmv,j=i+ +b.dataset.d;if(j<0||j>=draft.questions.length)return;[draft.questions[i],draft.questions[j]]=[draft.questions[j],draft.questions[i]];renderQ();return}
     if(b.hasAttribute('data-xsave')){const g=id=>$(id,box);const wasOpen=ex.status==='open';
       Object.assign(draft,{title:g('#exT').value.trim(),desc:g('#exD').value.trim(),trackId:'',stage:g('#exTr').value,timerMode:g('#exTm').value,totalMinutes:+g('#exMin').value||30,perQuestionSec:+g('#exSec').value||60,passMark:g('#exPass').value===''?null:+g('#exPass').value,status:g('#exSt').value,openFrom:g('#exFrom').value?new Date(g('#exFrom').value).toISOString():null,openTo:g('#exTo').value?new Date(g('#exTo').value).toISOString():null,showAnswers:g('#exShow').checked,shuffle:g('#exShuf').checked});
-      if(!draft.title){toast('اكتب عنوان الاختبار','err');return}if(!draft.questions.length){toast('أضف سؤالاً واحداً على الأقل','err');return}
-      const bad=draft.questions.findIndex(q=>!String(q.text).trim()||(q.options||[]).length<2||q.correct==null);if(bad>=0){toast(`السؤال ${bad+1}: يحتاج نصاً وخيارين على الأقل وإجابة صحيحة`,'err');return}
+      if(!draft.title){toast('اكتب عنوان الاختبار','err');return}if(draft.kind==='html'){if(!draft.html){toast('ارفع ملف الاختبار','err');return}draft.questions=[]}else if(!draft.questions.length){toast('أضف سؤالاً واحداً على الأقل','err');return}
+      const bad=draft.questions.findIndex(q=>!String(q.text).trim()||(q.type!=='num'&&(q.options||[]).length<2)||q.correct==null);if(bad>=0){toast(`السؤال ${bad+1}: يحتاج نصاً و${draft.questions[bad].type==='num'?'إجابة عددية صحيحة':'خيارين على الأقل وإجابة صحيحة'}`,'err');return}
       const notify=g('#exNotify').checked&&draft.status==='open'&&!wasOpen;const isNew=draft._new;delete draft._new;closeModal();
       mutate(S=>{const i=S.exams.findIndex(x=>x.id===draft.id);if(i>=0)S.exams[i]=draft;else S.exams.push(draft);log((isNew?'أُنشئ':'عُدّل')+' الاختبار: '+draft.title);
-        if(notify)S.notifications.unshift({id:uid(),title:'اختبار جديد: '+draft.title,body:`${draft.questions.length} سؤالاً · ${timerLabel(draft)}${draft.openTo?' · متاح حتى '+fmtD(draft.openTo):''}. ادخل إلى «المحاضرات العلمية» ← ${(stageById(draft.stage)||{}).name||''} ← «اختبارات تجريبية» وجهّز رقمك الامتحاني.`,target:'all',trackId:'',sid:'',createdAt:new Date().toISOString(),createdBy:ME.id})});go('exam:'+draft.id)}});
+        if(notify)S.notifications.unshift({id:uid(),title:'اختبار جديد: '+draft.title,body:`${draft.kind==='html'?(draft.htmlCount?draft.htmlCount+' سؤالاً':'اختبار كامل'):draft.questions.length+' سؤالاً'} · ${timerLabel(draft)}${draft.openTo?' · متاح حتى '+fmtD(draft.openTo):''}. ادخل إلى «المحاضرات العلمية» ← ${(stageById(draft.stage)||{}).name||''} ← «اختبارات تجريبية» وجهّز رقمك الامتحاني.`,target:'all',trackId:'',sid:'',createdAt:new Date().toISOString(),createdBy:ME.id})});go('exam:'+draft.id)}});
 }
+const qLabel=e=>e.kind==='html'?(e.htmlCount?e.htmlCount+' سؤالاً (ملف HTML)':'اختبار بملف HTML'):(e.questions||[]).length+' سؤالاً';
+// تفاصيل اختبار HTML كما أرسلها الملف: {"1":{"v":"40","g":true,"c":"40"},...}
+function htmlDet(r){const d=r.details||{};return Object.keys(d).filter(k=>d[k]&&typeof d[k]==='object').sort((a,b)=>(+a||0)-(+b||0)).map(k=>({n:k,v:d[k].v??'',g:!!d[k].g,c:d[k].c??null}))}
+function htmlDetHTML(r){const d=htmlDet(r);if(!d.length)return '<div class="note">نتيجة هذا الاختبار من ملف HTML. الحلول المفصّلة موجودة داخل الملف نفسه.</div>';
+  return `<h3>تفاصيل الإجابات</h3><div class="tw"><table><thead><tr><th>السؤال</th><th>إجابة الطالب</th><th>النتيجة</th>${r.showAnswers?'<th>الإجابة الصحيحة</th>':''}</tr></thead><tbody>${d.map(x=>`<tr><td>${esc(x.n)}</td><td>${x.v===''?'<span class="muted">لم يُجب</span>':numHTML(canonNum(x.v)??x.v)}</td><td>${x.g?'<span class="badge b-ok">✓ صحيحة</span>':x.v===''?'<span class="badge b-mut">متروكة</span>':'<span class="badge b-bad">✗ خاطئة</span>'}</td>${r.showAnswers?`<td>${x.c!=null?numHTML(x.c):'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`}
 // تفاصيل النتيجة (مشتركة بين الطالب والمشرف)
 function resultHTML(r,who){const p=r.max?Math.round(r.score*100/r.max):0,pass=r.passMark==null||p>=r.passMark;const ok=r.questions.filter(q=>q.ok).length;
   return `<div class="rhead"><div class="lg">${logoHTML()}</div><div style="flex:1"><h2>نتيجة: ${esc(r.title)}</h2><div class="muted">${who?esc(who)+' · ':''}${r.finished_at?fmtD(r.finished_at):''}${r.late?' · <span class="badge b-warn">تجاوز الوقت</span>':''}</div></div>${ring(p,pass?'#2f855a':'#c0392b',true)}</div>
-  <div class="stats3"><div>العلامة<b><span dir="ltr">${fN(r.score)} / ${fN(r.max)}</span></b></div><div>النسبة<b>${p}%</b></div><div>${pass?'✅':'❌'} النتيجة<b>${r.passMark==null?'—':pass?'ناجح':'لم ينجح'}</b></div><div>الإجابات الصحيحة<b>${ok} من ${r.questions.length}</b></div><div>${ic('clock','ii')} المدة<b>${fmtDur(r.duration)}</b></div></div>
-  ${r.showAnswers?`<h3>مراجعة الإجابات</h3>${r.questions.map((q,i)=>`<div class="rq ${q.ok?'ok':q.chosen==null?'skip':'bad'}"><div class="rqh"><b>${i+1}.</b> <span class="qt">${sanitize(q.text)}</span><span class="badge ${q.ok?'b-ok':q.chosen==null?'b-mut':'b-bad'}">${q.ok?'✓ صحيحة':q.chosen==null?'لم يُجب':'✗ خاطئة'}</span></div>
-    <div class="ropts">${q.options.map((o,k)=>`<div class="ro ${k===q.correct?'c':''} ${k===q.chosen&&!q.ok?'w':''}"><span class="lt">${LET[k]||k+1}</span><span>${sanitize(o)}</span>${k===q.correct?'<small>الإجابة الصحيحة</small>':k===q.chosen?'<small>إجابتك</small>':''}</div>`).join('')}</div>
-    ${q.explanation?`<div class="note" style="margin-top:6px">💡 ${sanitize(q.explanation)}</div>`:''}${q.time!=null?`<small class="muted">الوقت: ${fmtDur(q.time)}</small>`:''}</div>`).join('')}`:'<div class="note">لا يعرض هذا الاختبار الإجابات الصحيحة بعد التسليم.</div>'}`}
+  <div class="stats3"><div>العلامة<b><span dir="ltr">${fN(r.score)} / ${fN(r.max)}</span></b></div><div>النسبة<b>${p}%</b></div><div>${pass?'✅':'❌'} النتيجة<b>${r.passMark==null?'—':pass?'ناجح':'لم ينجح'}</b></div>${r.kind==='html'?(()=>{const d=htmlDet(r);return d.length?`<div>الإجابات الصحيحة<b>${d.filter(x=>x.g).length} من ${d.length}</b></div>`:''})():`<div>الإجابات الصحيحة<b>${ok} من ${r.questions.length}</b></div>`}<div>${ic('clock','ii')} المدة<b>${fmtDur(r.duration)}</b></div></div>
+  ${r.kind==='html'?htmlDetHTML(r):r.showAnswers?`<h3>مراجعة الإجابات</h3>${r.questions.map((q,i)=>{const nq=isNumQ(q),ch=nq?(q.chosenText??q.chosen):q.chosen,skip=ch==null||ch==='';return `<div class="rq ${q.ok?'ok':skip?'skip':'bad'}"><div class="rqh"><b>${i+1}.</b> <span class="qt">${sanitize(q.text)}</span><span class="badge ${q.ok?'b-ok':skip?'b-mut':'b-bad'}">${q.ok?'✓ صحيحة':skip?'لم يُجب':'✗ خاطئة'}</span></div>
+    ${nq?`<div class="ropts"><div class="ro ${q.ok?'c':skip?'':'w'}"><span class="lt">✎</span><span>إجابتك: ${skip?'—':numHTML(String(ch).replace(/^\?/,''))}</span></div>${q.ok?'':`<div class="ro c"><span class="lt">✓</span><span>الإجابة الصحيحة: ${numHTML(q.correctText??q.correct)}</span></div>`}</div>`:`<div class="ropts">${q.options.map((o,k)=>`<div class="ro ${k===q.correct?'c':''} ${k===q.chosen&&!q.ok?'w':''}"><span class="lt">${LET[k]||k+1}</span><span>${sanitize(o)}</span>${k===q.correct?'<small>الإجابة الصحيحة</small>':k===q.chosen?'<small>إجابتك</small>':''}</div>`).join('')}</div>`}
+    ${q.explanation?`<div class="note" style="margin-top:6px">💡 ${sanitize(q.explanation)}</div>`:''}${q.time!=null?`<small class="muted">الوقت: ${fmtDur(q.time)}</small>`:''}</div>`}).join('')}`:'<div class="note">لا يعرض هذا الاختبار الإجابات الصحيحة بعد التسليم.</div>'}`}
 VIEWS.exam=id=>{if(!isStaff())return '';const e=S.exams.find(x=>x.id===id);if(!e)return '<div class="panel">الاختبار غير موجود</div>';
   const atts=S.attempts.filter(a=>a.examId===id),done=atts.filter(a=>a.status==='submitted'),prog=atts.filter(a=>a.status!=='submitted'),tg=examTargets(e);
   const dir=UI.exSort||'asc';const rows=[...done].sort((a,b)=>dir==='asc'?pctOf(a)-pctOf(b)||(a.duration-b.duration):pctOf(b)-pctOf(a)||(a.duration-b.duration));
@@ -714,7 +733,7 @@ VIEWS.exam=id=>{if(!isStaff())return '';const e=S.exams.find(x=>x.id===id);if(!e
   chart('cExQ',cv=>bars3D(cv,qstat.map(x=>({label:'س'+(x.i+1),value:x.p,color:x.p<40?'#c0392b':x.p<70?'#b98a3e':'#2f855a'})),{height:240}));
   const hard=[...qstat].sort((a,b)=>a.p-b.p).slice(0,3).filter(x=>done.length&&x.p<60);
   return `<div class="pagehead noprint"><div class="tools"><a class="btn" href="#lectures:${e.stage||1}:exams">→ ${esc((stageById(e.stage)||{}).name||'المحاضرات')}</a></div><div class="tools"><button class="btn" data-act="editExam" data-id="${id}">${ic('edit')} تعديل</button><button class="btn" data-act="exCsv" data-id="${id}">${ic('download')} تصدير العلامات</button><button class="btn gold" data-act="print">${ic('print')} طباعة / PDF</button></div></div>
-  <section class="panel"><div class="rhead"><div class="lg">${logoHTML()}</div><div style="flex:1"><h2>${esc(e.title)}</h2><div class="muted">${(e.questions||[]).length} سؤالاً · ${timerLabel(e)} · ${esc((stageById(e.stage)||{}).name||'')}${e.passMark!=null?' · النجاح من '+e.passMark+'%':''}</div></div><div class="muted" style="text-align:left">تاريخ الإصدار<br>${fmtD(today())}</div></div>
+  <section class="panel"><div class="rhead"><div class="lg">${logoHTML()}</div><div style="flex:1"><h2>${esc(e.title)}</h2><div class="muted">${qLabel(e)} · ${timerLabel(e)} · ${esc((stageById(e.stage)||{}).name||'')}${e.passMark!=null?' · النجاح من '+e.passMark+'%':''}</div></div><div class="muted" style="text-align:left">تاريخ الإصدار<br>${fmtD(today())}</div></div>
   <div class="kpis">${kpi(tg.length?Math.round(done.length*100/tg.length):0,'قدّموا الاختبار',`${done.length} من ${tg.length}`)}${kpi(avg,'متوسط العلامات','','var(--gold)')}${kpi(ps.length?Math.max(...ps):null,'أعلى علامة','','#2f855a')}${kpi(ps.length?Math.min(...ps):null,'أدنى علامة','','#c0392b')}${passN!=null?kpi(done.length?Math.round(passN*100/done.length):null,'نسبة النجاح',`${passN} ناجحاً`,'#2b6cb0'):''}${kpi(null,'متوسط المدة','','#6b4bb0',avgD==null?'—':Math.round(avgD/60)+'د')}</div>
   ${done.length?`<div class="grid2e"><div><h3>علامات الطلاب (مرتبة)</h3><div class="cwrap"><canvas id="cEx"></canvas></div></div><div><h3>نسبة الإجابة الصحيحة لكل سؤال</h3><div class="cwrap"><canvas id="cExQ"></canvas></div>${hard.length?`<div class="insights" style="margin-top:8px">${hard.map(x=>`<div class="w">⚠️ <span>السؤال ${x.i+1} صعب: أجاب عنه صحيحاً ${x.p}% فقط. قد يحتاج الموضوع شرحاً إضافياً.</span></div>`).join('')}</div>`:''}</div></div>`:''}</section>
   <section class="panel"><div class="ph"><h3>قائمة العلامات</h3><div class="tools noprint"><span class="muted">الترتيب:</span><button class="btn sm ${dir==='asc'?'pri':''}" data-act="exSort" data-v="asc">تصاعدي ↑</button><button class="btn sm ${dir==='desc'?'pri':''}" data-act="exSort" data-v="desc">تنازلي ↓</button></div></div>
@@ -739,16 +758,40 @@ let RUN=null;
 function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
 function shuffled(n,rnd){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startExamPrompt(id){const e=(UI.myEx||[]).find(x=>x.id===id)||{};
-  formModal({title:'بدء الاختبار: '+esc(e.title||''),fields:[{type:'html',html:`<div class="full note">${e.count||''} سؤالاً · ${timerLabel(e)}${e.timerMode==='total'?'. يبدأ العد فور الدخول، ويُسلَّم الاختبار تلقائياً عند انتهاء الوقت':e.timerMode==='perQuestion'?'. لكل سؤال وقته، ولا يمكن الرجوع إلى سؤال سابق':''}.</div>`},{name:'no',label:'الرقم الامتحاني',required:true,full:true,ltr:true,ac:'off',ph:'مثلاً 1001'}],submit:'دخول الاختبار',
+  formModal({title:'بدء الاختبار: '+esc(e.title||''),fields:[{type:'html',html:`<div class="full note">${e.kind==='html'?'اختبار بملف كامل'+(e.count?' ('+e.count+' سؤالاً)':''):(e.count||'')+' سؤالاً'} · ${timerLabel(e)}${e.timerMode==='total'?'. يبدأ العد فور الدخول، ويُسلَّم الاختبار تلقائياً عند انتهاء الوقت':e.timerMode==='perQuestion'?'. لكل سؤال وقته، ولا يمكن الرجوع إلى سؤال سابق':''}.</div>`},{name:'no',label:'الرقم الامتحاني',required:true,full:true,ltr:true,ac:'off',ph:'مثلاً 1001'}],submit:'دخول الاختبار',
     onSubmit:async d=>{const r=await API.startExam(id,d.no);if(r.finished){toast('انتهى وقت الاختبار وسُلِّمت إجاباتك المحفوظة');UI.myEx=null;const res=await API.examResult(r.attempt_id);showResult(res);return}runExam(r)}})}
 function runExam(r){
+  if(r.kind==='html'&&r.html){runHtmlExam(r);return}
   const rnd=seeded(r.attempt_id);const order=r.shuffle?shuffled(r.questions.length,rnd):[...r.questions.keys()];const optOrder={};r.questions.forEach(q=>{optOrder[q.id]=r.shuffle?shuffled(q.options.length,rnd):[...q.options.keys()]});
   const answers={...(r.answers||{})};let idx=0;if(r.timerMode==='perQuestion'){idx=order.findIndex(i=>answers[r.questions[i].id]==null);if(idx<0)idx=order.length-1}
-  RUN={r,order,optOrder,answers,qtimes:{},idx,qStart:Date.now(),offset:new Date(r.server_now)-Date.now(),startedAt:new Date(r.started_at).getTime(),qDeadline:null,saveT:null,busy:false};
+  RUN={r,order,optOrder,answers,raw:{},qtimes:{},idx,qStart:Date.now(),offset:new Date(r.server_now)-Date.now(),startedAt:new Date(r.started_at).getTime(),qDeadline:null,saveT:null,busy:false};
   const el=document.createElement('div');el.id='examRun';el.className='examrun';document.body.appendChild(el);document.body.classList.add('noscroll');
   window.onbeforeunload=()=>'سيُحفظ تقدمك، لكن الوقت يستمر بالعد. هل تريد المغادرة؟';
   showQ();RUN.tick=setInterval(tick,250);tick();
 }
+function runHtmlExam(r){
+  const el=document.createElement('div');el.id='examRun';el.className='examrun';document.body.appendChild(el);document.body.classList.add('noscroll');
+  RUN={r,html:true,busy:false,offset:new Date(r.server_now)-Date.now(),startedAt:new Date(r.started_at).getTime(),done:false};
+  window.onbeforeunload=()=>'الوقت يستمر بالعد. هل تريد المغادرة؟';
+  el.innerHTML=`<div class="erbar"><div class="lg">${logoHTML()}</div><div class="ert"><b>${esc(r.title)}</b><small>${esc(r.student_name||'')} · الرقم الامتحاني <span dir="ltr">${esc(r.exam_no||'')}</span></small></div><div class="timer" id="erTimer">${ic('clock')}<span>--:--</span></div><button class="btn gold" id="erHClose" style="display:none">إغلاق وعرض النتيجة</button></div>
+  <iframe id="erFrame" class="erframe" sandbox="allow-scripts allow-modals allow-forms" referrerpolicy="no-referrer" title="الاختبار"></iframe>`;
+  const f=$('#erFrame');
+  f.addEventListener('load',()=>{if(!RUN||!RUN.html)return;const el2=(Date.now()+RUN.offset-RUN.startedAt)/1000;try{f.contentWindow.postMessage({type:'olymp-init',elapsed:el2,limitSec:r.limitSec},'*')}catch(e){}});
+  f.srcdoc=r.html;
+  RUN.tick=setInterval(htmlTick,500);htmlTick();
+}
+function htmlTick(){const R=RUN;if(!R||!R.html)return;const r=R.r,el=$('#erTimer span'),box=$('#erTimer');if(!el)return;const now=Date.now()+R.offset;
+  if(r.limitSec!=null&&r.timerMode==='total'){const left=r.limitSec*1000-(now-R.startedAt),s=Math.max(0,Math.ceil(left/1000));el.textContent=`${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`;box.classList.toggle('low',s<=60);
+    if(left<=0&&!R.done&&!R.forced){R.forced=true;try{$('#erFrame').contentWindow.postMessage({type:'olymp-force-submit'},'*')}catch(e){}
+      setTimeout(()=>{if(RUN&&RUN.html&&!RUN.done)htmlSubmit(0,null,{},true)},8000)}}
+  else{const s=Math.floor((now-R.startedAt)/1000);el.textContent=`${pad(Math.floor(s/60))}:${pad(s%60)}`}}
+async function htmlSubmit(score,max,details,timeout){const R=RUN;if(!R||R.done||R.busy)return;R.busy=true;
+  for(let i=0;i<4;i++){try{const res=await API.submitExamHtml(R.r.attempt_id,score,max,details);R.done=true;R.busy=false;clearInterval(R.tick);R.res=res;UI.myEx=null;window.onbeforeunload=null;
+      toast(`سُلِّم الاختبار ✓ علامتك ${fN(res.score)} من ${fN(res.max)}`);const b=$('#erHClose');if(b){b.style.display='';b.onclick=()=>{closeRunner();showResult(res)}}
+      if(timeout){closeRunner();showResult(res)}return}catch(e){console.error(e);await new Promise(x=>setTimeout(x,1500*(i+1)))}}
+  R.busy=false;toast('تعذّر إرسال العلامة. تحقق من الاتصال ثم أعد المحاولة.','err')}
+window.addEventListener('message',e=>{if(!RUN||!RUN.html)return;const f=$('#erFrame');if(!f||e.source!==f.contentWindow)return;const d=e.data||{};
+  if(d.type==='olymp-exam-result')htmlSubmit(Number(d.score)||0,d.max!=null?Number(d.max):null,d.details&&typeof d.details==='object'?d.details:{},false)});
 const qNow=()=>RUN.r.questions[RUN.order[RUN.idx]];
 function qSec(q){return +q.sec||+RUN.r.perQuestionSec||60}
 function showQ(){const R=RUN,r=R.r,q=qNow(),n=r.questions.length,pq=r.timerMode==='perQuestion';if(pq)R.qDeadline=Date.now()+qSec(q)*1000;R.qStart=Date.now();
@@ -757,9 +800,10 @@ function showQ(){const R=RUN,r=R.r,q=qNow(),n=r.questions.length,pq=r.timerMode=
   <div class="erprog"><span style="width:${Math.round((R.idx+1)*100/n)}%"></span></div>
   <div class="erbody"><div class="ermeta">السؤال ${R.idx+1} من ${n} · أُجيب عن ${answered}${q.points!=1?` · ${fN(q.points)} علامة`:''}</div>
   <div class="erq">${sanitize(q.text)}</div>
-  <div class="eropts">${R.optOrder[q.id].map((k,j)=>`<button class="eropt ${String(R.answers[q.id])===String(k)?'sel':''}" data-ans="${k}"><span class="lt">${LET[j]||j+1}</span><span>${sanitize(q.options[k])}</span></button>`).join('')}</div>
+  ${isNumQ(q)?`<div class="ernum"><label for="erNumIn">اكتب إجابتك العددية</label><input id="erNumIn" dir="ltr" autocomplete="off" inputmode="text" value="${esc(R.raw[q.id]??String(R.answers[q.id]??'').replace(/^\?/,''))}" placeholder="مثلاً 26 أو -41 أو 75/2"><small class="muted">عدد صحيح، أو عشري، أو كسر بالشكل بسط/مقام (مثل 180/11).</small><div class="ernprev" id="erNumPrev"></div></div>`:`<div class="eropts">${R.optOrder[q.id].map((k,j)=>`<button class="eropt ${String(R.answers[q.id])===String(k)?'sel':''}" data-ans="${k}"><span class="lt">${LET[j]||j+1}</span><span>${sanitize(q.options[k])}</span></button>`).join('')}</div>`}
   ${pq?'':`<div class="ermap">${R.order.map((qi,j)=>`<button data-goq="${j}" class="${j===R.idx?'cur':''} ${R.answers[r.questions[qi].id]!=null?'done':''}">${j+1}</button>`).join('')}</div>`}</div>
   <div class="erfoot">${pq?'':`<button class="btn" data-qprev ${R.idx===0?'disabled':''}>→ السابق</button>`}${R.idx<n-1?`<button class="btn pri" data-qnext>${pq?'تأكيد والانتقال':'التالي'} ←</button>`:''}<button class="btn gold" data-qfinish style="margin-inline-start:auto">${ic('check')} إنهاء وتسليم</button></div>`;
+  numPrev();
 }
 function tick(){const R=RUN;if(!R||R.busy)return;const r=R.r,el=$('#erTimer span'),box=$('#erTimer');if(!el)return;let left=null;
   const now=Date.now()+R.offset;
@@ -779,6 +823,11 @@ async function finishExam(auto,serverDone){const R=RUN;if(!R||R.busy)return;
   $('#examRun [data-retry]').onclick=()=>{R.busy=false;finishExam(true,serverDone)}}
 function closeRunner(){if(RUN){clearInterval(RUN.tick);clearTimeout(RUN.saveT)}RUN=null;window.onbeforeunload=null;const el=$('#examRun');if(el)el.remove();document.body.classList.remove('noscroll')}
 function showResult(res,who){const b=modal(mhead('النتيجة')+resultHTML(res,who)+`<div class="factions" style="margin-top:14px"><button class="btn gold noprint" data-act="print">${ic('print')} طباعة</button><button class="btn" data-close>إغلاق</button></div>`,true);if(ROUTE.startsWith('exams'))render()}
+function numPrev(){const el=$('#erNumIn'),pv=$('#erNumPrev');if(!el||!pv)return;const v=el.value.trim(),c=canonNum(v);
+  pv.innerHTML=!v?'':c==null?'<span style="color:#c0392b">صيغة غير مفهومة: اكتب عدداً أو كسراً مثل 75/2</span>':'ستُسجَّل إجابتك: '+numHTML(c)}
+document.addEventListener('input',e=>{if(!RUN||e.target.id!=='erNumIn')return;const R=RUN,q=qNow(),v=e.target.value.trim();R.raw[q.id]=e.target.value;
+  if(!v)delete R.answers[q.id];else{const c=canonNum(v);R.answers[q.id]=c??('?'+v)}
+  const m=$(`#examRun .ermap [data-goq="${R.idx}"]`);if(m)m.classList.toggle('done',R.answers[q.id]!=null);numPrev();scheduleSave()},true);
 document.addEventListener('click',e=>{if(!RUN||!e.target.closest('#examRun'))return;const R=RUN,b=e.target.closest('button');if(!b||R.busy)return;
   if(b.dataset.ans!=null){const q=qNow();R.answers[q.id]=+b.dataset.ans;$$('#examRun .eropt').forEach(x=>x.classList.toggle('sel',x===b));const m=$(`#examRun .ermap [data-goq="${R.idx}"]`);if(m)m.classList.add('done');scheduleSave();return}
   if(b.hasAttribute('data-qnext')){recTime();R.idx++;showQ();scheduleSave();return}
@@ -839,7 +888,7 @@ const ACT={
   dupExam:el=>{const e=S.exams.find(x=>x.id===el.dataset.id);examEditor({...JSON.parse(JSON.stringify(e)),id:uid(),_new:true,demo:undefined,title:e.title+' (نسخة)',status:'draft',created:today(),questions:e.questions.map(q=>({...q,id:uid()}))})},
   delExam:el=>{const e=S.exams.find(x=>x.id===el.dataset.id);confirmBox(`حذف الاختبار «${esc(e.title)}» وكل محاولاته وعلاماته؟`,()=>{if(ROUTE.startsWith('exam:'))go('lectures:'+(e.stage||1)+':exams');mutate(S=>{S.exams=S.exams.filter(x=>x.id!==e.id);S.attempts=S.attempts.filter(a=>a.examId!==e.id);log('حُذف الاختبار: '+e.title)})})},
   exStatus:el=>mutate(S=>{const e=S.exams.find(x=>x.id===el.dataset.id);const pub=el.dataset.v==='open'&&e.status!=='open';e.status=el.dataset.v;log((e.status==='open'?'نُشر':'أُغلق')+' الاختبار: '+e.title);
-    if(pub)S.notifications.unshift({id:uid(),title:'اختبار جديد: '+e.title,body:`${(e.questions||[]).length} سؤالاً · ${timerLabel(e)}. ادخل إلى «المحاضرات العلمية» ← ${(stageById(e.stage)||{}).name||''} ← «اختبارات تجريبية» وجهّز رقمك الامتحاني.`,target:'all',trackId:'',sid:'',createdAt:new Date().toISOString(),createdBy:ME.id})}),
+    if(pub)S.notifications.unshift({id:uid(),title:'اختبار جديد: '+e.title,body:`${qLabel(e)} · ${timerLabel(e)}. ادخل إلى «المحاضرات العلمية» ← ${(stageById(e.stage)||{}).name||''} ← «اختبارات تجريبية» وجهّز رقمك الامتحاني.`,target:'all',trackId:'',sid:'',createdAt:new Date().toISOString(),createdBy:ME.id})}),
   exSort:el=>{UI.exSort=el.dataset.v;render()},exCsv:el=>exportExamCSV(el.dataset.id),stuExCsv:el=>exportStudentExamsCSV(el.dataset.id),allMarksCsv:exportAllMarksCSV,
   attDetail:el=>attDetailStaff(el.dataset.id),
   resetAtt:el=>confirmBox('حذف محاولة الطالب والسماح له بإعادة الاختبار؟',async()=>{try{await API.resetAttempt(el.dataset.id);S.attempts=S.attempts.filter(a=>a.id!==el.dataset.id);render();toast('يمكن للطالب إعادة الاختبار الآن')}catch(e){toast(errMsg(e),'err')}},'إعادة'),

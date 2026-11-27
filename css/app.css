@@ -404,3 +404,16 @@ body:not(.mobile) .hero.hasimg .bgimg{background-size:100% auto;background-posit
 .backp.top{color:var(--goldink);border-color:var(--gold);align-self:flex-start}
 .login .box{position:relative}.login .backp.top{position:absolute;top:14px;inset-inline-start:14px;margin:0}
 @media print{.backp{display:none}}
+
+/* الأسئلة العددية */
+.ernum{display:flex;flex-direction:column;gap:8px;max-width:420px;margin:14px 0}
+.ernum label{font-weight:700}
+.ernum input{font-size:1.35rem;padding:10px 14px;text-align:center;border-radius:10px}
+.ernprev{min-height:2.2em;display:flex;align-items:center;gap:6px}
+.nfr{display:inline-flex;align-items:center;gap:1px}
+.nfrc{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15;font-size:.92em;margin:0 2px}
+.nfrc>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}
+.nfrc>span:last-child{padding:0 3px}
+
+/* اختبار بملف HTML كامل */
+.examrun .erframe{flex:1;width:100%;border:0;background:#fff;min-height:calc(100vh - 70px);display:block}
